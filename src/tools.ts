@@ -34,13 +34,14 @@ const tool = <Schema extends z.ZodObject>(definition: Tool<Schema>) => definitio
 const text = (description: string) => z.string().trim().min(1).describe(description)
 const id = (description: string) => z.string().trim().toUpperCase().min(1).describe(description)
 const studentId = id(
-  'The student\'s id, e.g. "ST012". Take it from list_students; never guess it or pass a name.',
+  'The id of the student, for example "ST012". Get it from list_students. Do not guess it. Do not send a name.',
 )
 const date = (description: string) => z.iso.date().optional().describe(description)
 
 const COMMON_ERRORS =
-  'Errors: forbidden = this person may not access that student, so do not retry or try other ids; ' +
-  'not_found = no such id; needs_clarification = ask the person which student they mean.'
+  'Errors: "forbidden" means that this person cannot access that student. Do not try again, and do ' +
+  'not try other ids. "not_found" means that the id does not exist. "needs_clarification" means that ' +
+  'you must ask the person which student they mean.'
 
 const toPublicSession = ({ start_ms: _, ...session }: Session) => session
 
@@ -86,8 +87,8 @@ function roadmapConflicts(
         .map(
           (log) =>
             `${milestone.milestone_id} is marked done on the roadmap (updated ${updatedAt}), but a ` +
-            `progress entry from ${log.date} says: "${log.text}" Do not state that it is done; ` +
-            'say the records disagree and the coach can confirm.',
+            `progress entry from ${log.date} says: "${log.text}" Do not say that it is done. ` +
+            'Tell the person that the records disagree and that the coach can confirm.',
         ),
     )
 }
@@ -96,14 +97,15 @@ export const tools: Tool[] = [
   tool({
     name: 'list_students',
     description:
-      'List the students this person may act for: a teen gets themselves, a parent their children, a ' +
-      'coach their assigned students. Call this first whenever you need a student_id. Filter by name ' +
-      'when the person names someone. If several students match, ask which one is meant before doing ' +
-      'anything else. An empty list means none of their students has that name; say so, and do not ' +
-      'suggest that the student exists elsewhere.',
+      'List the students that this person can act for. A teen gets their own record. A parent gets their ' +
+      'children. A coach gets their assigned students.' +
+      ' Use this tool first when you need a student_id. Use the name filter when the person says a name.' +
+      ' If more than one student matches, ask the person which student they mean before you continue.' +
+      ' An empty list means that none of their students has that name. Tell the person that. Do not say ' +
+      'that the student exists in a different place.',
     args: z.strictObject({
       name: text(
-        'First name, surname or both, in any letter case, e.g. "Aarav". Omit to list everyone.',
+        'First name, surname or both, for example "Aarav". Letter case is not important. Omit it to list all students.',
       ).optional(),
     }),
     async run({ students }, { name }) {
@@ -120,11 +122,15 @@ export const tools: Tool[] = [
   tool({
     name: 'get_roadmap',
     description:
-      "Get a student's goals and milestones, with each milestone's status (done, in_progress, " +
-      'not_started) and due date. Use it for "what is left?" or "what is due next?". For dated notes on ' +
-      'how things are going, use get_progress. If the response has "warnings", the records disagree: ' +
-      `pass that on instead of stating the status as fact. ${COMMON_ERRORS} not_found can also mean ` +
-      'the student has no roadmap yet; the message says which.',
+      'Get the goals and milestones of one student. Each milestone has a due date and a status: done, ' +
+      'in_progress or not_started.' +
+      ' Use this tool for questions such as "what is left?" or "what is due next?". For dated notes about ' +
+      'recent work, use get_progress.' +
+      ' If the response contains "warnings", two records disagree. Tell the person about the ' +
+      'disagreement. Do not give the milestone status as a fact.' +
+      ` ${COMMON_ERRORS}` +
+      ' This tool also returns "not_found" when the student has no roadmap yet. The message tells you ' +
+      'which case applies.',
     args: z.strictObject({ student_id: studentId }),
     async run({ db, students }, { student_id }) {
       const student = await requireStudent(db, students, student_id)
@@ -153,18 +159,22 @@ export const tools: Tool[] = [
   tool({
     name: 'list_sessions',
     description:
-      "List a student's mentor sessions, earliest first, with times in India time (+05:30). Use " +
-      'status "upcoming" for "when is my next session?" (the first result) and to find the session_id ' +
-      'needed by reschedule_session. Cancelled sessions are never "upcoming"; they appear only when ' +
-      'status is omitted, so check each session\'s own status then. A past session may still say ' +
-      '"scheduled" if the record was not updated. "summary" is the note written for the family; null ' +
-      `means none was written. An empty list means there are no such sessions. ${COMMON_ERRORS}`,
+      'List the mentor sessions of one student. The earliest session is first. All times are in India ' +
+      'time (+05:30).' +
+      ' For "when is my next session?", use status "upcoming" and read the first result. Also use ' +
+      '"upcoming" to find the session_id for reschedule_session.' +
+      ' The "upcoming" list does not contain cancelled sessions. If you omit status, the list contains ' +
+      'every session, so read the status of each one.' +
+      ' A past session can still have the status "scheduled" if nobody updated the record.' +
+      ' The "summary" field is a note for the family. A null summary means that there is no note. An ' +
+      'empty list means that there are no such sessions.' +
+      ` ${COMMON_ERRORS}`,
     args: z.strictObject({
       student_id: studentId,
       status: z
         .enum(['upcoming', 'past'])
         .optional()
-        .describe('"upcoming", "past", or omit for every session including cancelled ones.'),
+        .describe('Use "upcoming" or "past". Omit it to get all sessions, which include cancelled sessions.'),
     }),
     async run({ db, students, now }, { student_id, status }) {
       await requireStudent(db, students, student_id)
@@ -184,14 +194,17 @@ export const tools: Tool[] = [
   tool({
     name: 'get_progress',
     description:
-      "Get the coach's dated progress entries for a student, earliest first. Use it for \"how has she " +
-      'been doing?" or "what happened in November?". For goals and what is left to do, use get_roadmap. ' +
-      'An empty list means nothing was logged in that range; say that, and do not infer how the ' +
-      `student is doing. ${COMMON_ERRORS} invalid_request = a date is malformed or from is after to.`,
+      'Get the dated progress entries that the coach wrote for one student. The earliest entry is first.' +
+      ' Use this tool for questions such as "how is she doing?" or "what happened in November?". For ' +
+      'goals and unfinished work, use get_roadmap.' +
+      ' An empty list means that there are no entries in that date range. Tell the person that. Do not ' +
+      'guess how the student is doing.' +
+      ` ${COMMON_ERRORS}` +
+      ' "invalid_request" means that a date has the wrong format, or that "from" is after "to".',
     args: z.strictObject({
       student_id: studentId,
-      from: date('First day to include, as YYYY-MM-DD. Omit for no lower limit.'),
-      to: date('Last day to include, as YYYY-MM-DD. Omit for no upper limit.'),
+      from: date('The first day of the range, as YYYY-MM-DD. The range includes this day. Omit it for no start limit.'),
+      to: date('The last day of the range, as YYYY-MM-DD. The range includes this day. Omit it for no end limit.'),
     }),
     async run({ db, students }, { student_id, from, to }) {
       await requireStudent(db, students, student_id)
@@ -212,13 +225,15 @@ export const tools: Tool[] = [
   tool({
     name: 'search_faqs',
     description:
-      'Search the programme FAQs: policies, refunds, payments, session rules, breaks, workshops, ' +
-      'support. Use it for general questions about how Alcovia works, not for facts about one student. ' +
-      'Best match first; only current answers are returned. Check that a result really answers the ' +
-      'question before using it. An empty list means the FAQs do not cover it: say you do not know ' +
-      'and offer to ask the coach. Never answer a policy question from memory.',
+      'Search the programme FAQs. The topics include refunds, payments, session rules, breaks, workshops ' +
+      'and support.' +
+      ' Use this tool for general questions about Alcovia. Do not use it for facts about one student.' +
+      ' The best match is first. The results contain only current answers. Make sure that a result ' +
+      'answers the question before you use it.' +
+      ' An empty list means that the FAQs do not answer the question. Tell the person that you do not ' +
+      'know, and offer to ask the coach. Do not answer a policy question from memory.',
     args: z.strictObject({
-      query: text('The question in a few plain words, e.g. "refund policy". One topic per call.'),
+      query: text('The question in a few common words, for example "refund policy". Send one topic in each call.'),
     }),
     async run({ db, role }, { query }) {
       const { results } = await db
@@ -235,20 +250,25 @@ export const tools: Tool[] = [
   tool({
     name: 'reschedule_session',
     description:
-      'Move one upcoming session to a new time. This is a real change to a family\'s week: call it only ' +
-      'after the person has confirmed both the session and the exact new time. Get session_id from ' +
-      'list_sessions. Rules: at least 12 hours before the current start and before the new one, at most ' +
-      '3 moves per student per calendar month, nothing from 30 December to 3 January, and no clash with ' +
-      'another session of the student or mentor. It cannot cancel or create sessions. ' +
-      'Errors: invalid_request = a rule blocks the move or the time is malformed; tell the person the ' +
-      'reason, and do not try other times until they choose one. needs_clarification = the time of day ' +
-      'or timezone is missing, so ask. forbidden = not their session, do not retry. not_found = no such ' +
-      'session.',
+      'Move one upcoming session to a new time. This action changes the week of a real family. Before you ' +
+      'use this tool, the person must confirm the session and the exact new time.' +
+      ' Get the session_id from list_sessions.' +
+      ' These rules apply. The current start and the new start must each be 12 hours or more from now. A ' +
+      'student can have a maximum of 3 moves in each calendar month. There are no sessions from ' +
+      '30 December to 3 January. The new time must not overlap a different session of the student or ' +
+      'the mentor.' +
+      ' This tool cannot cancel or create a session.' +
+      ' Errors: "invalid_request" means that a rule prevents the move, or that the time is not valid. ' +
+      'Tell the person the reason. Do not try a different time until the person chooses one. ' +
+      '"needs_clarification" means that the time of day or the timezone is missing. Ask the person for ' +
+      'it. "forbidden" means that this person cannot access that session. Do not try again. ' +
+      '"not_found" means that the session_id does not exist.',
     args: z.strictObject({
-      session_id: id('The session\'s id, e.g. "S005", from list_sessions.'),
+      session_id: id('The id of the session, for example "S005". Get it from list_sessions.'),
       new_datetime: text(
-        'New start as ISO 8601 with a timezone, e.g. "2026-12-28T17:30:00+05:30". Families mean India ' +
-          'time (+05:30) unless they say otherwise. Do not send words such as "Thursday evening".',
+        'The new start in ISO 8601 format with a timezone, for example "2026-12-28T17:30:00+05:30". ' +
+          'Use India time (+05:30) unless the person gives a different timezone. Do not send words such ' +
+          'as "Thursday evening".',
       ),
     }),
     async run(ctx, args) {
@@ -269,7 +289,8 @@ export const tools: Tool[] = [
       if (move!.meta.changes === 0) {
         throw new ToolError(
           'invalid_request',
-          'The schedule changed while this was being processed and nothing was moved. Check list_sessions.',
+          'A different request changed the schedule first. This session did not move. Use list_sessions to ' +
+            'see the current times.',
         )
       }
       return result
@@ -279,17 +300,21 @@ export const tools: Tool[] = [
   tool({
     name: 'escalate_to_coach',
     description:
-      "Create a task for the student's own coach. Use it when the person asks for a human, or needs " +
-      'something no other tool can do: changing mentor, pausing, cancelling, a refund, or a worry about ' +
-      'the student. The coach is chosen automatically. Do not use it for questions the other tools ' +
-      'answer, or for plain comments (use log_feedback). Call it once per issue. It creates the task ' +
-      `only; do not promise an outcome or a reply time. ${COMMON_ERRORS}`,
+      'Create a task for the coach of one student. The service selects the coach.' +
+      ' Use this tool when the person asks for a human. Also use it for a request that no other tool can ' +
+      'do. Examples are a mentor change, a pause, a cancellation, a refund, or a concern about the ' +
+      'student.' +
+      ' Do not use it for a question that a different tool can answer. For a comment that needs no action, ' +
+      'use log_feedback.' +
+      ' Use this tool one time for each issue. It only creates the task. Do not promise a result or a ' +
+      'reply time.' +
+      ` ${COMMON_ERRORS}`,
     args: z.strictObject({
       student_id: studentId,
-      reason: text('Short snake_case label, e.g. "mentor_change", "pause_request", "wellbeing".'),
+      reason: text('A short label in snake_case, for example "mentor_change", "pause_request" or "wellbeing".'),
       summary: text(
-        'What the coach needs to act without asking again: who asked, what they want, and why. Only ' +
-          'what the person said; do not add guesses.',
+        'The facts that the coach needs: who asked, what they want, and why. Include only what the ' +
+          'person said. Do not add guesses.',
       ),
     }),
     async run(ctx, args) {
@@ -313,12 +338,13 @@ export const tools: Tool[] = [
   tool({
     name: 'log_feedback',
     description:
-      'Record feedback or a complaint about the programme, linked to a student. Use it when the person ' +
-      'shares an opinion and does not need anyone to act. If they want a reply or a change, use ' +
-      `escalate_to_coach instead. ${COMMON_ERRORS}`,
+      'Record feedback or a complaint about the programme for one student.' +
+      ' Use this tool when the person gives an opinion and does not need an action. If the person wants a ' +
+      'reply or a change, use escalate_to_coach.' +
+      ` ${COMMON_ERRORS}`,
     args: z.strictObject({
       student_id: studentId,
-      text: text("The feedback in the person's own words. Do not soften or summarise it."),
+      text: text('The exact words of the person. Do not change or summarise them.'),
     }),
     async run(ctx, args) {
       const student = await requireStudent(ctx.db, ctx.students, args.student_id)

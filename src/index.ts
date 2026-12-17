@@ -16,7 +16,7 @@ const envelope = z.object({
 const explain = (error: z.ZodError) =>
   error.issues
     .map((issue) => (issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
-    .join('; ')
+    .join('. ')
 
 const toolList = tools.map(({ name, description, args }) => {
   const { $schema: _, ...input_schema } = z.toJSONSchema(args, { io: 'input' })
@@ -91,14 +91,14 @@ app.onError((error, c) => {
     return c.json({ ok: false, error: { code: error.code, message: error.message } })
   }
   if (error instanceof RateLimited) {
-    const message = 'Too many requests. Nothing was done. Wait a minute before trying again.'
+    const message = 'Too many requests. The service did nothing. Wait one minute, then try again.'
     return c.json({ ok: false, error: { code: 'rate_limited', message } }, 429, {
       'Retry-After': '60',
     })
   }
   console.error(JSON.stringify({ message: error.message, stack: error.stack }))
   return c.json(
-    { ok: false, error: { code: 'internal_error', message: 'Something failed on our side.' } },
+    { ok: false, error: { code: 'internal_error', message: 'The service failed because of an internal error.' } },
     500,
   )
 })

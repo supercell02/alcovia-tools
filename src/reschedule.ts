@@ -16,17 +16,17 @@ export function parseNewStart(input: string): number {
   if (!match || !isRealDate(match[1]!)) {
     throw new ToolError(
       'invalid_request',
-      'new_datetime must be a real ISO 8601 date and time with a timezone, e.g. 2026-12-28T17:30:00+05:30.',
+      'new_datetime must be a real ISO 8601 date and time with a timezone, for example 2026-12-28T17:30:00+05:30.',
     )
   }
   const [, date, time, seconds, zone] = match
   if (!time) {
-    throw new ToolError('needs_clarification', 'new_datetime has no time of day. Ask which time.')
+    throw new ToolError('needs_clarification', 'new_datetime has no time of day. Ask the person for the time.')
   }
   if (!zone) {
     throw new ToolError(
       'needs_clarification',
-      'new_datetime has no timezone. Confirm the time is India time, then send it with +05:30.',
+      'new_datetime has no timezone. Ask the person if the time is India time. If it is, send it with +05:30.',
     )
   }
   const ms = Date.parse(`${date}T${time}${seconds ?? ':00'}${zone.toUpperCase()}`)
@@ -66,7 +66,7 @@ export async function checkReschedule(
   }
   if (session.start_ms <= now) refuse('This session has already started or passed.')
   if (session.start_ms - now < NOTICE_HOURS * HOUR_MS) {
-    refuse(`Sessions need ${NOTICE_HOURS} hours' notice to move, and this one starts too soon.`)
+    refuse(`A move needs ${NOTICE_HOURS} hours of notice. This session starts too soon.`)
   }
   if (newStart <= now) refuse('The new time is in the past.')
   if (newStart - now < NOTICE_HOURS * HOUR_MS) {
@@ -74,7 +74,7 @@ export async function checkReschedule(
   }
   if (newStart === session.start_ms) refuse('The session is already at that time.')
   if (inWinterBreak(newStart) || inWinterBreak(newEnd)) {
-    refuse('There are no sessions from 30 December to 3 January. Ask for another date.')
+    refuse('There are no sessions from 30 December to 3 January. Ask the person for a different date.')
   }
 
   const used = await db
@@ -92,7 +92,7 @@ export async function checkReschedule(
   if (clash) {
     // Say who is busy, never which other student the mentor is with.
     const who = clash.student_id === session.student_id ? 'student' : 'mentor'
-    refuse(`The ${who} already has a session at that time. Ask for another time.`)
+    refuse(`The ${who} already has a session at that time. Ask the person for a different time.`)
   }
 }
 

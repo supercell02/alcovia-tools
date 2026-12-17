@@ -57,10 +57,10 @@ export async function requireStudent(
     .prepare('SELECT 1 FROM students WHERE student_id = ?')
     .bind(studentId)
     .first()
-  if (exists) throw new ToolError('forbidden', 'This caller may not access that student.')
+  if (exists) throw new ToolError('forbidden', 'This caller cannot access that student.')
   throw new ToolError(
     'not_found',
-    'No student has that student_id. Use list_students to find the right id; do not guess ids.',
+    'No student has that student_id. Use list_students to find the correct id. Do not guess ids.',
   )
 }
 
@@ -76,11 +76,11 @@ export async function requireSession(
   if (!session) {
     throw new ToolError(
       'not_found',
-      'No session has that session_id. Use list_sessions to find the right id; do not guess ids.',
+      'No session has that session_id. Use list_sessions to find the correct id. Do not guess ids.',
     )
   }
   if (!allowed.some((s) => s.student_id === session.student_id)) {
-    throw new ToolError('forbidden', 'This caller may not access that session.')
+    throw new ToolError('forbidden', 'This caller cannot access that session.')
   }
   return session
 }
