@@ -1,0 +1,18 @@
+# Local agent instructions and skills
+CLAUDE.md
+AGENTS.md
+.claude/
+.agents/
+skills-lock.json
+
+node_modules/
+dist/
+coverage/
+.cloudflare/
+.wrangler/
+.dev.vars*
+.env*
+*.log
+
+# Exported by `npm run log`
+actions_log.jsonl
