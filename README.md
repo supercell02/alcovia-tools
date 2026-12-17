@@ -55,7 +55,7 @@ npm run log      # writes actions_log.jsonl from the local database
 ## Limits
 
 - **Use `npm start`, not `npm run dev`, to serve anyone else.** `dev` is Vite's development server and also serves project files, including the raw `data/` folder. `npm start` serves only the built Worker.
-- **Rate limiting is approximate in production:** Cloudflare counts per location, and someone inventing new caller ids gets a fresh count for each. Those ids are refused, but still cost a lookup.
+- **Rate limiting is approximate in production:** Cloudflare counts per location and updates counts in the background. On the live service one steady connection was stopped at 120, but ten in parallel got about 590 requests in before the first refusal. Someone inventing new caller ids gets a fresh count for each. Those ids are refused, but still cost a lookup.
 - **The raw dataset is compiled into the Worker** so that `/reset` can work. No route returns it, but anyone who can download the Worker code could read it.
 - **`actions_log.jsonl`:** Workers cannot write files, so each action goes to an `actions` table, and `npm run log` exports it as that file. It has no HTTP endpoint because it holds family details.
 - **Identity is trusted as sent**, as the brief specifies, and `/reset` is open. Before real data, this must sit behind the app's login.
