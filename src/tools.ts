@@ -31,8 +31,10 @@ type Tool<Schema extends z.ZodObject = z.ZodObject> = {
 // Lets each run() see its own argument types while the list below stays one plain array.
 const tool = <Schema extends z.ZodObject>(definition: Tool<Schema>) => definition as unknown as Tool
 
-const text = (description: string) => z.string().trim().min(1).describe(description)
-const id = (description: string) => z.string().trim().toUpperCase().min(1).describe(description)
+const text = (description: string) =>
+  z.string().trim().min(1, 'must not be empty').describe(description)
+const id = (description: string) =>
+  z.string().trim().toUpperCase().min(1, 'must not be empty').describe(description)
 const studentId = id(
   'The id of the student, for example "ST012". Get it from list_students. Do not guess it. Do not send a name.',
 )
@@ -236,14 +238,16 @@ export const tools: Tool[] = [
       query: text('The question in a few common words, for example "refund policy". Send one topic in each call.'),
     }),
     async run({ db, role }, { query }) {
-      const { results } = await db
-        .prepare(
-          `SELECT faq_id, question, answer, updated_at FROM faqs
-           WHERE audience IN (SELECT value FROM json_each(?)) ORDER BY faq_id`,
-        )
-        .bind(JSON.stringify(faqAudiences(role)))
-        .all<Faq>()
-      return { results: searchFaqs(results, query) }
+      const { results } = await db.prepare('SELECT * FROM faqs ORDER BY faq_id').all<Faq>()
+      const matches = searchFaqs(results, query)
+      const audiences = faqAudiences(role)
+      // If the real answer is one this caller may not see, the next best match is only a guess.
+      if (matches[0] && !audiences.includes(matches[0].audience)) return { results: [] }
+      return {
+        results: matches
+          .filter((faq) => audiences.includes(faq.audience))
+          .map(({ audience: _, ...faq }) => faq),
+      }
     },
   }),
 

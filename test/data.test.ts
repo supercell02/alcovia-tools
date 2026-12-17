@@ -139,6 +139,8 @@ describe('search_faqs', () => {
     ['when are the workshops', 'F009'],
     ['change mentor', 'F010'],
     ['payment methods', 'F014'],
+    ['workshop timings', 'F009'],
+    ['discount', 'F015'],
     ['can I pay by UPI', 'F014'],
     ['can I pay in instalments', 'F014'],
     ['sibling discount', 'F015'],
@@ -173,6 +175,7 @@ describe('search_faqs', () => {
     'Are sessions recorded?',
     'Do you offer scholarships?',
     'What is the dress policy?',
+    'What retention discount can I get?', // must not fall back to the sibling discount
     'hello',
     '???',
   ])('"%s" finds nothing rather than a guess', async (query) => {

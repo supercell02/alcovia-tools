@@ -104,6 +104,16 @@ describe('what is never returned', () => {
     expect(reply.error?.message).not.toMatch(/ST001|Ishaan|S001/)
   })
 
+  it('hides an internal FAQ that ranks below a public one', async () => {
+    const found = async (caller: string) =>
+      (await call(caller, 'search_faqs', { query: 'discount' })).data.results.map(
+        (faq: any) => faq.faq_id,
+      )
+    expect(await found('C01')).toEqual(['F015', 'F020'])
+    expect(await found('P001')).toEqual(['F015'])
+    expect(await found('ST001')).toEqual(['F015'])
+  })
+
   it('shows internal FAQs to coaches only', async () => {
     for (const [query, faqId] of [
       ['What retention discount can a coach offer?', 'F020'],

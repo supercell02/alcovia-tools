@@ -84,6 +84,8 @@ The search compares the words in the question with the words in each FAQ.
 
 An FAQ must match half of the question or more, by weight. If no FAQ does, the result is empty. Thus an unusual question can get no result, but it does not get an incorrect guess.
 
+If the best match is an internal FAQ and the caller is not a coach, the result is also empty.
+
 ## Request limits
 
 Each caller can send 120 requests in each clock minute. `POST /reset` has the same limit for each IP address. A blocked request gets HTTP status 429 and does not change data.

@@ -1,4 +1,10 @@
-export type Faq = { faq_id: string; question: string; answer: string; updated_at: string }
+export type Faq = {
+  faq_id: string
+  question: string
+  answer: string
+  updated_at: string
+  audience: string
+}
 
 const STOP_WORDS = new Set(
   `a about am an and any are as at be been but by can could did do does for from get give

@@ -54,6 +54,11 @@ describe('request format', () => {
     expect(await actionLog()).toEqual([])
   })
 
+  it('says in plain words that a blank argument is the problem', async () => {
+    const reply = await call('ST010', 'log_feedback', { student_id: 'ST010', text: '  ' })
+    expect(reply.error?.message).toBe('text: must not be empty')
+  })
+
   it('answers an unknown tool with not_found', async () => {
     expect((await call('C01', 'delete_student')).error?.code).toBe('not_found')
   })
