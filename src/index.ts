@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { studentsFor } from './access'
 import { ToolError } from './errors'
@@ -24,9 +25,29 @@ const toolList = tools.map(({ name, description, args }) => {
 
 const app = new Hono<{ Bindings: Env }>()
 
+const MAX_BODY_BYTES = 16 * 1024
+
+app.use(
+  bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: () => {
+      throw new ToolError('invalid_request', 'The request is too large. Shorten the text.')
+    },
+  }),
+)
+
+class RateLimited extends Error {}
+
+/** The limit and period are set on RATE_LIMITER in cloudflare.config.ts. */
+async function limitRate(env: Env, key: string): Promise<void> {
+  const { success } = await env.RATE_LIMITER.limit({ key })
+  if (!success) throw new RateLimited()
+}
+
 app.get('/tools', (c) => c.json({ tools: toolList }))
 
 app.post('/reset', async (c) => {
+  await limitRate(c.env, `reset:${c.req.header('CF-Connecting-IP') ?? 'local'}`)
   await reset(c.env.DB)
   return c.json({ ok: true, data: { reset: true } })
 })
@@ -40,6 +61,9 @@ app.post('/tools/:name', async (c) => {
     throw new ToolError('invalid_request', `Bad request body. ${explain(body.error)}`)
   }
   const { caller_id: callerId, role } = body.data
+
+  // Keyed by person, not IP: everyone reaches us through the assistant's few servers.
+  await limitRate(c.env, `${role}:${callerId}`)
 
   // Identity is settled before the arguments are looked at.
   const db = c.env.DB
@@ -65,6 +89,12 @@ app.notFound((c) =>
 app.onError((error, c) => {
   if (error instanceof ToolError) {
     return c.json({ ok: false, error: { code: error.code, message: error.message } })
+  }
+  if (error instanceof RateLimited) {
+    const message = 'Too many requests. Nothing was done. Wait a minute before trying again.'
+    return c.json({ ok: false, error: { code: 'rate_limited', message } }, 429, {
+      'Retry-After': '60',
+    })
   }
   console.error(JSON.stringify({ message: error.message, stack: error.stack }))
   return c.json(

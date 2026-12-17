@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => ({
         name: 'alcovia',
         id: mode === 'production' ? undefined : LOCAL_D1_ID,
       }),
+      // Per caller, see src/index.ts. The namespace is any integer unique to the account.
+      RATE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 120, period: 60 } }),
     },
   },
 }))

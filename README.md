@@ -50,8 +50,12 @@ npm run log      # writes actions_log.jsonl from the local database
 - **`needs_clarification`:** a missing `student_id` when the caller has several students, or a new time without an hour or timezone. A name matching several students is not an error: `list_students` returns them all and tells the model to ask.
 - **FAQ search** is keyword matching with a minimum score. It returns nothing rather than its nearest guess, so unusual wording can miss.
 - **HTTP status:** refusals are sent with 200, since the brief defines only the body. A bug on our side gives 500 and `internal_error`.
+- **Abuse limits:** 120 requests per caller per clock minute, and the same for `/reset`; beyond that, HTTP 429 with `rate_limited`, a code outside the brief's four. The key is the caller, not the IP, because all families share the assistant's servers. Requests over 16 KB are refused.
 
 ## Limits
 
+- **Use `npm start`, not `npm run dev`, to serve anyone else.** `dev` is Vite's development server and also serves project files, including the raw `data/` folder. `npm start` serves only the built Worker.
+- **Rate limiting is approximate in production:** Cloudflare counts per location, and someone inventing new caller ids gets a fresh count for each. Those ids are refused, but still cost a lookup.
+- **The raw dataset is compiled into the Worker** so that `/reset` can work. No route returns it, but anyone who can download the Worker code could read it.
 - **`actions_log.jsonl`:** Workers cannot write files, so each action goes to an `actions` table, and `npm run log` exports it as that file. It has no HTTP endpoint because it holds family details.
 - **Identity is trusted as sent**, as the brief specifies, and `/reset` is open. Before real data, this must sit behind the app's login.

@@ -2,7 +2,7 @@
   "name": "alcovia-tools",
   "type": "module",
   "scripts": {
-    "start": "npm run migrate && cf dev",
+    "start": "npm run migrate && cf build --mode development && vite preview --port 5173 --strictPort",
     "dev": "cf dev",
     "migrate": "echo y | cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
     "log": "node scripts/export-log.mjs",
