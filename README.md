@@ -21,6 +21,7 @@ The first tool call loads the data. Use `npm start` and not `npm run dev`, becau
 |---|---|
 | [docs/api.md](docs/api.md) | Endpoints, tools, arguments and errors |
 | [docs/design.md](docs/design.md) | Code structure, rules and known limits |
+| [docs/testing.md](docs/testing.md) | Commands and addresses to check the service by hand |
 | [docs/operations.md](docs/operations.md) | Tests, action log, deployment and common problems |
 
 ## What I found in the data
